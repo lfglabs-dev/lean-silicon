@@ -1,6 +1,6 @@
 # Lean 4 proof model
 
-Pinned toolchain: `leanprover/lean4:v4.32.1`.
+Pinned toolchain: `leanprover/lean4:v4.36.0`.
 
 Build:
 
