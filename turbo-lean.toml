@@ -1,0 +1,22 @@
+# turbo-lean cache & PR trust-tier policy for lfglabs-dev/lean-silicon
+[cache]
+auto_pull = true
+repo = "lfglabs-dev/lean-silicon"
+tag = "turbo-lean-cache"
+
+[verify]
+max_mechanical_net_loc = 400
+max_mechanical_files = 12
+protected_paths = [
+  ".github/**",
+  "CODEOWNERS",
+  ".github/CODEOWNERS",
+  "turbo-lean.toml",
+  "Makefile",
+  "lean/lakefile.*",
+  "lean/lean-toolchain",
+  "lean/*Spec*.lean",
+  "lean/check_*_mutations.py",
+  "rtl/**",
+  "tools/verify_fabrication_bundle.py",
+]

@@ -66,3 +66,14 @@ tracked checksum inventory.
 - `formal/` — formal properties and harnesses
 - `release/v0.1/` — release-candidate manifest, pinout, reproducibility record,
   claims, and artifacts
+
+<!-- thin-repo-kit:contributing -->
+## Contributing
+
+Pull requests are mechanically triaged into `tier:docs-only`, `tier:mechanical-only` (fast-tracked), and `tier:spec-or-tcb-delta` (30-second Spec Brief + `CODEOWNERS` review):
+
+```bash
+cd lean && lake build && turbo-lean pr-verify
+```
+
+See [**`CONTRIBUTING.md`**](CONTRIBUTING.md) for the PR lanes & rules, and [**`ROADMAP.md`**](ROADMAP.md) for active tracks to avoid overlapping and self-contained targets ready to grab.
