@@ -84,8 +84,10 @@ jobs:
             echo "::notice::No remote cache available; building locally."
       - name: Build portable Lean modules
         env:
+          TURBO_LEAN_JOBS: "2"
+          LEAN_NUM_THREADS: "2"
           CLIENT: ${{ steps.client.outputs.binary }}
-        run: '"$CLIENT" build LeanVMBMinCoreRoot LeanVMBMinCore --project-dir lean --jobs 2'
+        run: '"$CLIENT" build LeanVMBMinCoreRoot LeanVMBMinCore --project-dir lean'
       - name: Build Lean workspace
         run: cd lean && lake build
       - name: Explicit Lean library target
