@@ -125,13 +125,13 @@ jobs:
           CLIENT: ${{ steps.client.outputs.binary }}
         run: |
           set -euo pipefail
-          # The transport rejects the GHASH128 proof sidecar. Stage only independent cones.
+          # GHASH128 sidecars and GF8 native_decide proofs cannot be published by this verifier.
+          export TURBO_LEAN_HOME="$(mktemp -d "$RUNNER_TEMP/silicon-audited.XXXXXX")"
           roots=(
             LeanVMBMinCore.Address
             LeanVMBMinCore.ByteSerialization
             LeanVMBMinCore.CheckedIndex
             LeanVMBMinCore.HostPreparedBoundary
-            LeanVMBMinCore.ISA
             LeanVMBMinCore.Optimality
             LeanVMBMinCore.Packet
             LeanVMBMinCore.Stream
