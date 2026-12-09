@@ -73,7 +73,7 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y iverilog
       - name: Install the module cache client
         id: client
-        uses: Th0rgal/turbo-lean/.github/actions/install-cache-client@5482b1ef7ceda71c9784ea1750200af2ad11aa02
+        uses: Th0rgal/turbo-lean/.github/actions/install-cache-client@7fa70dcc0850a8e570caa89d2bc86568d01b6134
       - name: Restore modules from the main branch
         env:
           CLIENT: ${{ steps.client.outputs.binary }}
@@ -129,8 +129,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/silicon-cas"
-          "$CLIENT" --no-daemon cache scope --repo "$GITHUB_REPOSITORY" --project-dir lean --out "$RUNNER_TEMP/silicon-cas/scope.json"
-          "$CLIENT" --no-daemon --json export -o "$RUNNER_TEMP/silicon-cas/cache.tlpack"
+          "$CLIENT" --no-daemon cache scope --repo "$GITHUB_REPOSITORY" --project-dir lean --out "$RUNNER_TEMP/silicon-cas/scope.json" --pack-out "$RUNNER_TEMP/silicon-cas/cache.tlpack"
           cp "$CLIENT" "$RUNNER_TEMP/silicon-cas/turbo-lean"
           (cd "$RUNNER_TEMP/silicon-cas" && sha256sum scope.json cache.tlpack turbo-lean > SHA256SUMS)
       - uses: actions/upload-artifact@v4
