@@ -19,7 +19,7 @@ lifecycle. The source base is current `main` at
 | `lean/LeanVMBMinCore/Transaction.lean` | `a81918a95c1152b8aa57d132dd9fdc5b0d63843ca22dfdbd5c7ffb2c0e6e858b` |
 
 Lean is pinned by `lean/lean-toolchain` to
-`leanprover/lean4:v4.32.1`. Formal jobs use the repository SBY engines and CI's
+`leanprover/lean4:v4.36.0`. Formal jobs use the repository SBY engines and CI's
 pinned `YosysHQ/setup-oss-cad-suite` action.
 
 ## Claim
