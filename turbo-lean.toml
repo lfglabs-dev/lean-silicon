@@ -1,5 +1,6 @@
 # turbo-lean cache & PR trust-tier policy for lfglabs-dev/lean-silicon
 [cache]
+url = "https://cas.lean.ci"
 auto_pull = true
 repo = "lfglabs-dev/lean-silicon"
 tag = "turbo-lean-cache"
