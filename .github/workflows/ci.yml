@@ -82,12 +82,6 @@ jobs:
         run: |
           "$CLIENT" --json cache pull --url https://cas.lean.ci --repo lfglabs-dev/lean-silicon --branch main --project-dir lean --trust-domain untrusted ||
             echo "::notice::No remote cache available; building locally."
-      - name: Build portable Lean modules
-        env:
-          TURBO_LEAN_JOBS: "2"
-          LEAN_NUM_THREADS: "2"
-          CLIENT: ${{ steps.client.outputs.binary }}
-        run: '"$CLIENT" build LeanVMBMinCoreRoot LeanVMBMinCore --project-dir lean'
       - name: Build Lean workspace
         run: cd lean && lake build
       - name: Explicit Lean library target
@@ -126,12 +120,12 @@ jobs:
         run: make lsc1-scalar-post-retire-status-mutation
 
 
-      - name: Stage verified module cache for publication
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'lfglabs-dev/lean-silicon'
+      - name: Audit compiled modules and stage their cache
         env:
           CLIENT: ${{ steps.client.outputs.binary }}
         run: |
           set -euo pipefail
+          "$CLIENT" --no-daemon --json seed-oleans --project-dir lean
           mkdir -p "$RUNNER_TEMP/silicon-cas"
           "$CLIENT" --no-daemon cache scope --repo "$GITHUB_REPOSITORY" --project-dir lean --out "$RUNNER_TEMP/silicon-cas/scope.json" --pack-out "$RUNNER_TEMP/silicon-cas/cache.tlpack"
           (cd "$RUNNER_TEMP/silicon-cas" && sha256sum scope.json cache.tlpack > SHA256SUMS)
