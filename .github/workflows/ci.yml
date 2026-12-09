@@ -73,7 +73,7 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y iverilog
       - name: Install the module cache client
         id: client
-        uses: Th0rgal/turbo-lean/.github/actions/install-cache-client@087cde5ec7db9d75be3067a0c88d9d12aeb7f31b
+        uses: Th0rgal/turbo-lean/.github/actions/install-cache-client@b058245639dd8546e6a8cae2a40fa85fe1e6e05a
       - name: Restore modules from the main branch
         env:
           CLIENT: ${{ steps.client.outputs.binary }}
@@ -134,8 +134,7 @@ jobs:
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/silicon-cas"
           "$CLIENT" --no-daemon cache scope --repo "$GITHUB_REPOSITORY" --project-dir lean --out "$RUNNER_TEMP/silicon-cas/scope.json" --pack-out "$RUNNER_TEMP/silicon-cas/cache.tlpack"
-          cp "$CLIENT" "$RUNNER_TEMP/silicon-cas/turbo-lean"
-          (cd "$RUNNER_TEMP/silicon-cas" && sha256sum scope.json cache.tlpack turbo-lean > SHA256SUMS)
+          (cd "$RUNNER_TEMP/silicon-cas" && sha256sum scope.json cache.tlpack > SHA256SUMS)
       - uses: actions/upload-artifact@v4
         if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'lfglabs-dev/lean-silicon'
         with:
@@ -158,9 +157,13 @@ jobs:
         with:
           name: silicon-module-cache
           path: ${{ runner.temp }}/silicon-cas
+      - name: Install publisher from pinned source
+        id: publisher
+        uses: Th0rgal/turbo-lean/.github/actions/install-cache-client@b058245639dd8546e6a8cae2a40fa85fe1e6e05a
+
       - name: Publish and restore the exact commit
         env:
-          CLIENT: ${{ runner.temp }}/silicon-cas/turbo-lean
+          CLIENT: ${{ steps.publisher.outputs.binary }}
           LEANCI_CACHE_PROXY_TOKEN: ""
           TURBO_LEAN_REMOTE_TOKEN: ""
           TURBO_LEAN_NO_DAEMON: "1"
@@ -168,7 +171,6 @@ jobs:
           set -euo pipefail
           export TURBO_LEAN_HOME="$(mktemp -d "$RUNNER_TEMP/silicon-publish.XXXXXX")"
           (cd "$RUNNER_TEMP/silicon-cas" && sha256sum -c SHA256SUMS)
-          chmod 755 "$CLIENT"
           "$CLIENT" --json import "$RUNNER_TEMP/silicon-cas/cache.tlpack" --allow-unattested-trusted
           endpoint=(--url https://cas.lean.ci --repo lfglabs-dev/lean-silicon --branch main --project-dir lean)
           "$CLIENT" --json cache push --scope "$RUNNER_TEMP/silicon-cas/scope.json" "${endpoint[@]}" | tee "$RUNNER_TEMP/silicon-push.json"
