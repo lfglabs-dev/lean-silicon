@@ -82,10 +82,12 @@ jobs:
         run: |
           "$CLIENT" --json cache pull --url https://cas.lean.ci --repo lfglabs-dev/lean-silicon --branch main --project-dir lean --trust-domain untrusted ||
             echo "::notice::No remote cache available; building locally."
-      - name: Build Lean workspace
+      - name: Build portable Lean modules
         env:
           CLIENT: ${{ steps.client.outputs.binary }}
         run: '"$CLIENT" build LeanVMBMinCoreRoot LeanVMBMinCore --project-dir lean --jobs 2'
+      - name: Build Lean workspace
+        run: cd lean && lake build
       - name: Explicit Lean library target
         run: cd lean && lake build LeanVMBMinCore
       - name: Full-profile semantic mutation sensitivity
