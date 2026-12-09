@@ -131,7 +131,8 @@ jobs:
           mkdir -p "$RUNNER_TEMP/silicon-cas"
           "$CLIENT" --no-daemon cache scope --repo "$GITHUB_REPOSITORY" --project-dir lean --out "$RUNNER_TEMP/silicon-cas/scope.json"
           "$CLIENT" --no-daemon --json export -o "$RUNNER_TEMP/silicon-cas/cache.tlpack"
-          (cd "$RUNNER_TEMP/silicon-cas" && sha256sum scope.json cache.tlpack > SHA256SUMS)
+          cp "$CLIENT" "$RUNNER_TEMP/silicon-cas/turbo-lean"
+          (cd "$RUNNER_TEMP/silicon-cas" && sha256sum scope.json cache.tlpack turbo-lean > SHA256SUMS)
       - uses: actions/upload-artifact@v4
         if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'lfglabs-dev/lean-silicon'
         with:
@@ -154,11 +155,9 @@ jobs:
         with:
           name: silicon-module-cache
           path: ${{ runner.temp }}/silicon-cas
-      - id: client
-        uses: Th0rgal/turbo-lean/.github/actions/install-cache-client@5482b1ef7ceda71c9784ea1750200af2ad11aa02
       - name: Publish and restore the exact commit
         env:
-          CLIENT: ${{ steps.client.outputs.binary }}
+          CLIENT: ${{ runner.temp }}/silicon-cas/turbo-lean
           LEANCI_CACHE_PROXY_TOKEN: ""
           TURBO_LEAN_REMOTE_TOKEN: ""
           TURBO_LEAN_NO_DAEMON: "1"
@@ -166,6 +165,7 @@ jobs:
           set -euo pipefail
           export TURBO_LEAN_HOME="$(mktemp -d "$RUNNER_TEMP/silicon-publish.XXXXXX")"
           (cd "$RUNNER_TEMP/silicon-cas" && sha256sum -c SHA256SUMS)
+          chmod 755 "$CLIENT"
           "$CLIENT" --json import "$RUNNER_TEMP/silicon-cas/cache.tlpack" --allow-unattested-trusted
           endpoint=(--url https://cas.lean.ci --repo lfglabs-dev/lean-silicon --branch main --project-dir lean)
           "$CLIENT" --json cache push --scope "$RUNNER_TEMP/silicon-cas/scope.json" "${endpoint[@]}" | tee "$RUNNER_TEMP/silicon-push.json"
