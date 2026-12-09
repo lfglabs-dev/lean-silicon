@@ -73,7 +73,7 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y iverilog
       - name: Install the module cache client
         id: client
-        uses: Th0rgal/turbo-lean/.github/actions/install-cache-client@b058245639dd8546e6a8cae2a40fa85fe1e6e05a
+        uses: Th0rgal/turbo-lean/.github/actions/install-cache-client@8b9ba3006cd2c6ebc7571bc4274d254ee0d52362
       - name: Restore modules from the main branch
         env:
           CLIENT: ${{ steps.client.outputs.binary }}
@@ -125,7 +125,21 @@ jobs:
           CLIENT: ${{ steps.client.outputs.binary }}
         run: |
           set -euo pipefail
-          "$CLIENT" --no-daemon --json seed-oleans --project-dir lean
+          # The transport rejects the GHASH128 proof sidecar. Stage only independent cones.
+          roots=(
+            LeanVMBMinCore.Address
+            LeanVMBMinCore.ByteSerialization
+            LeanVMBMinCore.CheckedIndex
+            LeanVMBMinCore.HostPreparedBoundary
+            LeanVMBMinCore.ISA
+            LeanVMBMinCore.Optimality
+            LeanVMBMinCore.Packet
+            LeanVMBMinCore.Stream
+            LeanVMBMinCore.Transaction
+          )
+          targets=()
+          for root in "${roots[@]}"; do targets+=(--target "$root"); done
+          "$CLIENT" --no-daemon --json seed-oleans --project-dir lean "${targets[@]}"
           mkdir -p "$RUNNER_TEMP/silicon-cas"
           "$CLIENT" --no-daemon cache scope --repo "$GITHUB_REPOSITORY" --project-dir lean --out "$RUNNER_TEMP/silicon-cas/scope.json" --pack-out "$RUNNER_TEMP/silicon-cas/cache.tlpack"
           (cd "$RUNNER_TEMP/silicon-cas" && sha256sum scope.json cache.tlpack > SHA256SUMS)
@@ -153,7 +167,7 @@ jobs:
           path: ${{ runner.temp }}/silicon-cas
       - name: Install publisher from pinned source
         id: publisher
-        uses: Th0rgal/turbo-lean/.github/actions/install-cache-client@b058245639dd8546e6a8cae2a40fa85fe1e6e05a
+        uses: Th0rgal/turbo-lean/.github/actions/install-cache-client@8b9ba3006cd2c6ebc7571bc4274d254ee0d52362
 
       - name: Publish and restore the exact commit
         env:
