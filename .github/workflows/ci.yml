@@ -48,8 +48,14 @@ jobs:
 
   lean:
     runs-on: ubuntu-latest
+    env:
+      TURBO_LEAN_NO_DAEMON: "1"
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+      - name: Prepare isolated Lean cache
+        run: echo "TURBO_LEAN_HOME=$RUNNER_TEMP/silicon-module-cache" >> "$GITHUB_ENV"
       - name: Install pinned Elan with transient-download retries
         env:
           ELAN_ARCHIVE_SHA256: df0b2b3a439961ffcbb3985214365ffe40f49bc871df04dff268c7d8e21ca8b2
@@ -65,6 +71,17 @@ jobs:
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
       - name: Install Icarus Verilog for the authored RTL contract
         run: sudo apt-get update && sudo apt-get install -y iverilog
+      - name: Install the module cache client
+        id: client
+        uses: Th0rgal/turbo-lean/.github/actions/install-cache-client@8b9ba3006cd2c6ebc7571bc4274d254ee0d52362
+      - name: Restore modules from the main branch
+        env:
+          CLIENT: ${{ steps.client.outputs.binary }}
+          LEANCI_CACHE_PROXY_TOKEN: ""
+          TURBO_LEAN_REMOTE_TOKEN: ""
+        run: |
+          "$CLIENT" --json cache pull --url https://cas.lean.ci --repo lfglabs-dev/lean-silicon --branch main --project-dir lean --trust-domain untrusted ||
+            echo "::notice::No remote cache available; building locally."
       - name: Build Lean workspace
         run: cd lean && lake build
       - name: Explicit Lean library target
@@ -101,6 +118,74 @@ jobs:
         run: make lsc1-scalar-post-retire-status
       - name: Bounded scalar post-RETIRE STATUS state-valid mutation sensitivity
         run: make lsc1-scalar-post-retire-status-mutation
+
+
+      - name: Audit compiled modules and stage their cache
+        env:
+          CLIENT: ${{ steps.client.outputs.binary }}
+        run: |
+          set -euo pipefail
+          # GHASH128 sidecars and GF8 native_decide proofs cannot be published by this verifier.
+          export TURBO_LEAN_HOME="$(mktemp -d "$RUNNER_TEMP/silicon-audited.XXXXXX")"
+          roots=(
+            LeanVMBMinCore.Address
+            LeanVMBMinCore.ByteSerialization
+            LeanVMBMinCore.CheckedIndex
+            LeanVMBMinCore.HostPreparedBoundary
+            LeanVMBMinCore.Optimality
+            LeanVMBMinCore.Packet
+            LeanVMBMinCore.Stream
+            LeanVMBMinCore.Transaction
+          )
+          targets=()
+          for root in "${roots[@]}"; do targets+=(--target "$root"); done
+          "$CLIENT" --no-daemon --json seed-oleans --project-dir lean "${targets[@]}"
+          mkdir -p "$RUNNER_TEMP/silicon-cas"
+          "$CLIENT" --no-daemon cache scope --repo "$GITHUB_REPOSITORY" --project-dir lean --out "$RUNNER_TEMP/silicon-cas/scope.json" --pack-out "$RUNNER_TEMP/silicon-cas/cache.tlpack"
+          (cd "$RUNNER_TEMP/silicon-cas" && sha256sum scope.json cache.tlpack > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'lfglabs-dev/lean-silicon'
+        with:
+          name: silicon-module-cache
+          path: ${{ runner.temp }}/silicon-cas/
+          retention-days: 1
+
+  publish-lean-cache:
+    needs: lean
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'lfglabs-dev/lean-silicon'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: silicon-module-cache
+          path: ${{ runner.temp }}/silicon-cas
+      - name: Install publisher from pinned source
+        id: publisher
+        uses: Th0rgal/turbo-lean/.github/actions/install-cache-client@8b9ba3006cd2c6ebc7571bc4274d254ee0d52362
+
+      - name: Publish and restore the exact commit
+        env:
+          CLIENT: ${{ steps.publisher.outputs.binary }}
+          LEANCI_CACHE_PROXY_TOKEN: ""
+          TURBO_LEAN_REMOTE_TOKEN: ""
+          TURBO_LEAN_NO_DAEMON: "1"
+        run: |
+          set -euo pipefail
+          export TURBO_LEAN_HOME="$(mktemp -d "$RUNNER_TEMP/silicon-publish.XXXXXX")"
+          (cd "$RUNNER_TEMP/silicon-cas" && sha256sum -c SHA256SUMS)
+          "$CLIENT" --json import "$RUNNER_TEMP/silicon-cas/cache.tlpack" --allow-unattested-trusted
+          endpoint=(--url https://cas.lean.ci --repo lfglabs-dev/lean-silicon --branch main --project-dir lean)
+          "$CLIENT" --json cache push --scope "$RUNNER_TEMP/silicon-cas/scope.json" "${endpoint[@]}" | tee "$RUNNER_TEMP/silicon-push.json"
+          jq -e '.cas.modules > 0' "$RUNNER_TEMP/silicon-push.json"
+          export TURBO_LEAN_HOME="$(mktemp -d "$RUNNER_TEMP/silicon-readback.XXXXXX")"
+          "$CLIENT" --json cache pull "${endpoint[@]}" --trust-domain untrusted | tee "$RUNNER_TEMP/silicon-pull.json"
+          jq -e --arg sha "$GITHUB_SHA" '.source == "cas" and .commit == $sha and .imported_actions > 0 and .imported_blobs > 0' "$RUNNER_TEMP/silicon-pull.json"
 
   formal-toolchain:
     runs-on: ubuntu-latest
